@@ -63,7 +63,7 @@ class ReverseDNSTests(unittest.TestCase):
                         self.assertEqual(next(csv.DictReader(io.StringIO(output)))
                                          ["hostname"], "router.example")
                     else:
-                        self.assertIn("router.example", output)
+                        self.assertIn(" | router.example", output)
 
     def test_no_resolve_skips_dns(self):
         output, lookup = self.run_cli(["--no-resolve", "--json"])

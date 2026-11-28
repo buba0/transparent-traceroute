@@ -319,10 +319,10 @@ Values containing commas or quotes (company names often do) are quoted properly,
 
 ### Reverse DNS (enabled by default)
 
-Every responding hop gets its PTR hostname appended alongside the existing IP address and network details, in the text, JSON, CSV and `--mtr` outputs. Use `--no-resolve` to skip DNS lookups; `--resolve` remains accepted for compatibility. Lookups for a hop run in parallel, give up after 2 seconds, and are cached, so one slow DNS server can't stall the trace. Hops with no PTR record simply show no name.
+Every responding hop gets its PTR hostname appended alongside the existing IP address and network details, in the text, JSON, CSV and `--mtr` outputs. In terminal output, the hostname follows a ` | ` separator and is highlighted in bright cyan when colour is enabled. Use `--no-resolve` to skip DNS lookups; `--resolve` remains accepted for compatibility. Lookups for a hop run in parallel, give up after 2 seconds, and are cached, so one slow DNS server can't stall the trace. Hops with no PTR record simply show no name.
 
 ```
-  4  72.14.213.30       24.3 ms  (23.8-25.1)       72.14.192.0/18 | AS15169 | GOOGLE - Google LLC | US  lhr48s30-in-f14.1e100.net
+  4  72.14.213.30       24.3 ms  (23.8-25.1)       72.14.192.0/18 | AS15169 | GOOGLE - Google LLC | US | lhr48s30-in-f14.1e100.net
 ```
 
 ### Live mode (`--mtr`)
