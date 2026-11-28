@@ -94,6 +94,7 @@ class Palette:
     CODES = {
         "dim": "2", "bold": "1", "red": "31", "green": "32", "yellow": "33",
         "blue": "34", "magenta": "35", "cyan": "36",
+        "bright_cyan": "96",
     }
 
     def __init__(self, enabled):
@@ -472,7 +473,7 @@ def geo_and_host(info, pal):
     text = geo_text(info, pal)
     host = info.get("hostname")
     if host:
-        text += f"  {pal(host, 'blue')}"
+        text += f" | {pal(host, 'bright_cyan')}"
     return text
 
 
