@@ -2,7 +2,7 @@
 
 **Traceroute, but it tells you *who owns* every router along the way, and how fast each one answers.**
 
-A plain `traceroute` gives you a wall of IP addresses and leaves you to guess what they are. This tool runs the traceroute for you, then looks up every hop in your own local MySQL database and tells you the network, ASN, company and country behind it, plus latency and packet loss per hop. It speaks IPv4 and IPv6, uses colour so problems jump out, can look up reverse-DNS names, exports to `--json` or `--csv` for scripts and spreadsheets, and has a live, refreshing `--mtr` mode for watching a path over time. No third-party API, no rate limits, no sending your lookups to someone else's server.
+A plain `traceroute` gives you a wall of IP addresses and leaves you to guess what they are. This tool runs the traceroute for you, then looks up every hop in your own local MySQL database and tells you the network, ASN, company and country behind it, plus latency and packet loss per hop. It speaks IPv4 and IPv6, uses colour so problems jump out, shows reverse-DNS names alongside the IP addresses, exports to `--json` or `--csv` for scripts and spreadsheets, and has a live, refreshing `--mtr` mode for watching a path over time. No third-party API, no rate limits, no sending your lookups to someone else's server.
 
 ```
 Traceroute to google.com (142.250.74.14), IPv4, max 30 hops
@@ -43,7 +43,7 @@ If you just want a quick one-off lookup, a web tool is easier. If you want to ru
 - 🎨 **Colour output**: latency is green / yellow / red, ASNs and countries stand out, private hops fade into the background. Auto-disabled when piped, or with `--no-color` / the `NO_COLOR` environment variable.
 - 🧾 **`--json` mode**: one clean JSON document with every hop and a summary, ready for `jq`, scripts or dashboards.
 - 📑 **`--csv` mode**: one row per hop address, streamed as the trace runs. Opens straight in Excel, LibreOffice or pandas.
-- 🏷 **`--resolve`**: reverse-DNS hostname for every hop (`ae-1.r21.frnkge08.de.bb.gin.ntt.net` says a lot more than an IP).
+- 🏷 **Reverse DNS by default**: hostname alongside every responding hop (`ae-1.r21.frnkge08.de.bb.gin.ntt.net` says a lot more than an IP).
 - 📡 **`--mtr` live mode**: a refreshing, MTR-style table with loss %, last / avg / best / worst latency and standard deviation per hop, plus the same network info.
 - ⏱ **Per-hop latency and loss**: min / avg / max RTT and packet loss for every hop.
 - 📋 **Summary at the end**: whether the destination was reached, the slowest hop, the biggest latency jump between hops, which hops lost packets, and the path of countries and networks your traffic crossed.
@@ -199,7 +199,7 @@ GRANT SELECT ON geoip.* TO 'geoip_reader'@'%';
 python main.py google.com
 python main.py 1.1.1.1 --max-hops 20
 python main.py ipv6.google.com -6
-python main.py example.com --resolve              # add reverse-DNS names
+python main.py example.com --no-resolve           # skip reverse-DNS lookups
 python main.py example.com --json > trace.json
 python main.py example.com --csv > trace.csv
 python main.py example.com --mtr                   # live view, Ctrl+C to quit
@@ -215,7 +215,8 @@ Press `Ctrl+C` to stop early; you still get the summary for the hops collected s
 | `target` | Hostname or IP address |
 | `-4` / `-6` | Force IPv4 or IPv6 (default: auto, preferring IPv4 if a name has both) |
 | `--max-hops N` | Maximum number of hops (default 30) |
-| `--resolve` | Look up the reverse-DNS hostname of every hop (2 s timeout per hop) |
+| `--resolve` | Look up the reverse-DNS hostname of every hop (default; 2 s timeout per hop) |
+| `--no-resolve` | Skip reverse-DNS lookups |
 | `--json` | Print a single JSON document instead of text |
 | `--csv` | Print CSV (one row per hop address) instead of text. Can't be combined with `--json` |
 | `--mtr` | Live, refreshing MTR-style view (see below) |
@@ -293,7 +294,7 @@ Each hop line shows:
 }
 ```
 
-The `kind` field is one of `match`, `private`, `loopback`, `link-local`, `cgnat` or `unknown`. With `--resolve`, each address also gets a `hostname` field (`null` when there is no reverse-DNS record). Handy one-liners:
+The `kind` field is one of `match`, `private`, `loopback`, `link-local`, `cgnat` or `unknown`. By default, each address also gets a `hostname` field (`null` when there is no reverse-DNS record). Handy one-liners:
 
 ```bash
 # Just the list of ASNs on the path
@@ -316,9 +317,9 @@ hop,ip,hostname,ip_version,kind,cidr,asn,company,prefix_country,as_country,probe
 
 Values containing commas or quotes (company names often do) are quoted properly, so the file loads cleanly in spreadsheets and `pandas.read_csv`.
 
-### Reverse DNS (`--resolve`)
+### Reverse DNS (enabled by default)
 
-Add `--resolve` and every responding hop gets its PTR hostname appended to the line, in the text, JSON, CSV and `--mtr` outputs. Lookups for a hop run in parallel, give up after 2 seconds, and are cached, so one slow DNS server can't stall the trace. Hops with no PTR record simply show no name.
+Every responding hop gets its PTR hostname appended alongside the existing IP address and network details, in the text, JSON, CSV and `--mtr` outputs. Use `--no-resolve` to skip DNS lookups; `--resolve` remains accepted for compatibility. Lookups for a hop run in parallel, give up after 2 seconds, and are cached, so one slow DNS server can't stall the trace. Hops with no PTR record simply show no name.
 
 ```
   4  72.14.213.30       24.3 ms  (23.8-25.1)       72.14.192.0/18 | AS15169 | GOOGLE - Google LLC | US  lhr48s30-in-f14.1e100.net
@@ -354,7 +355,7 @@ How it works: the route is discovered once with the normal traceroute, then ever
 ## 🛠 How it works
 
 1. Resolves the target hostname to an IPv4 or IPv6 address.
-2. Launches `tracert -d` or `traceroute -n` (no reverse DNS by default, which keeps it fast; `--resolve` adds it back in a controlled, time-limited way).
+2. Launches `tracert -d` or `traceroute -n` (numeric output for reliable parsing; the script adds reverse DNS with cached, time-limited lookups unless you pass `--no-resolve`).
 3. Reads the output line by line and pulls the IPs, round-trip times and `*` timeouts out of each hop.
 4. Looks up each IP. For IPv4 it converts the address to an integer and runs:
 
@@ -389,7 +390,7 @@ How it works: the route is discovered once with the normal traceroute, then ever
 | `--mtr`: "No hop answered the traceroute" | Nothing replied during route discovery. Try a different target, or check that your firewall allows traceroute. |
 | `--mtr` shows 100% loss on a hop but later hops are fine | That router ignores direct pings. It's harmless; traffic still passes through it. |
 | `--mtr` screen flickers or fills with escape codes | Use a modern terminal (Windows Terminal / PowerShell 7), or pipe to a file / use `--count` for a single final table. |
-| `--resolve` is slow | Your DNS server is slow to answer PTR queries. Each hop waits at most 2 seconds, and results are cached. |
+| Reverse DNS is slow | Your DNS server is slow to answer PTR queries. Each hop waits at most 2 seconds, and results are cached. Use `--no-resolve` to skip lookups. |
 | Lookups feel slow | Add an index on `(ip_start, ip_end)`. |
 
 ---
@@ -407,7 +408,7 @@ PRs and ideas are welcome. 🎉
 
 ## 🔒 A note on privacy and security
 
-- Network lookups happen against **your own database**, so the IPs you trace are never sent to a third-party API. The only traffic that leaves your machine is the traceroute/ping packets themselves and, if you use `--resolve`, ordinary reverse-DNS queries to whatever DNS server your system is configured to use.
+- Network lookups happen against **your own database**, so the IPs you trace are never sent to a third-party API. The only traffic that leaves your machine is the traceroute/ping packets themselves and ordinary reverse-DNS queries (unless you use `--no-resolve`) to whatever DNS server your system is configured to use.
 - Use a **read-only** database user and restrict who can reach port 3306.
 - Credentials live only in `config.ini`, which is git-ignored. Never commit it, and never put real values in `config.example.ini`.
 

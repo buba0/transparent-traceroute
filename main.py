@@ -6,7 +6,7 @@ Runs the system traceroute (tracert on Windows, traceroute on Linux/macOS),
 looks every hop up in your own MySQL GeoIP/ASN database, and prints
 per-hop latency, packet loss, network, ASN, company and country.
 
-Supports IPv4 and IPv6, colour output, per-hop reverse DNS (--resolve),
+Supports IPv4 and IPv6, colour output, per-hop reverse DNS (on by default),
 JSON and CSV output, and a live, refreshing MTR-style mode (--mtr).
 
 Requires:  pip install pymysql   (plus `cryptography` on MySQL 8 setups)
@@ -19,7 +19,7 @@ Usage:
     python main.py google.com
     python main.py 1.1.1.1 --max-hops 20
     python main.py ipv6.google.com -6
-    python main.py example.com --resolve
+    python main.py example.com --no-resolve
     python main.py example.com --json > trace.json
     python main.py example.com --csv > trace.csv
     python main.py example.com --mtr
@@ -926,8 +926,11 @@ def main():
     fam.add_argument("-4", dest="family", action="store_const", const=4, help="force IPv4")
     fam.add_argument("-6", dest="family", action="store_const", const=6, help="force IPv6")
     p.add_argument("--max-hops", type=int, default=30)
-    p.add_argument("--resolve", action="store_true",
-                   help="look up the reverse-DNS hostname of every hop")
+    dns = p.add_mutually_exclusive_group()
+    dns.add_argument("--resolve", dest="resolve", action="store_true", default=True,
+                     help="look up the reverse-DNS hostname of every hop (default)")
+    dns.add_argument("--no-resolve", dest="resolve", action="store_false",
+                     help="skip reverse-DNS lookups and show numeric addresses only")
 
     out = p.add_mutually_exclusive_group()
     out.add_argument("--json", action="store_true",
