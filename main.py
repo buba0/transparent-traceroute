@@ -441,12 +441,12 @@ ASN_WIDTH = 10          # "AS" + up to 8 digits
 COUNTRY_WIDTH = 11      # "PL (AS: US)"
 
 
-def cell(text, width, pal, style=None):
+def cell(text, width, pal, style=None, center=False):
     """Pad (or truncate with an ellipsis) plain text to a fixed visible width, then colour it."""
     if width is not None:
         if len(text) > width:
             text = text[:width - 1] + "…"
-        text = text.ljust(width)
+        text = text.center(width) if center else text.ljust(width)
     return pal(text, style) if style else text
 
 
@@ -477,7 +477,7 @@ def geo_text(info, pal, ip_width=None):
         country_txt = f"{country} (AS: {info['as_country']})"
     else:
         country_txt = country
-    parts.append(cell(country_txt, country_w, pal, "cyan"))
+    parts.append(cell(country_txt, country_w, pal, "cyan", center=True))
     return " | ".join(parts)
 
 
