@@ -436,24 +436,48 @@ def run_traceroute(target_ip, max_hops, db, resolver, on_hop):
 # --------------------------------------------------------------------------
 # Text output
 # --------------------------------------------------------------------------
-def geo_text(info, pal):
-    kind = info["kind"]
-    if kind in ("private", "loopback", "link-local", "cgnat"):
-        return pal(info["note"], "dim")
-    if kind == "unknown":
-        return pal(info["note"], "yellow")
+COMPANY_WIDTH = 28
+ASN_WIDTH = 10          # "AS" + up to 8 digits
+COUNTRY_WIDTH = 11      # "PL (AS: US)"
 
-    parts = [pal(info["cidr"], "dim")]
-    if info["asn"]:
-        parts.append(pal(f"AS{info['asn']}", "magenta"))
-    if info["company"]:
-        parts.append(info["company"])
+
+def cell(text, width, pal, style=None):
+    """Pad (or truncate with an ellipsis) plain text to a fixed visible width, then colour it."""
+    if width is not None:
+        if len(text) > width:
+            text = text[:width - 1] + "…"
+        text = text.ljust(width)
+    return pal(text, style) if style else text
+
+
+def geo_text(info, pal, ip_width=None):
+    """Network description. With ip_width set, every column is padded to a fixed
+    width so the reverse-DNS name that follows always starts in the same place."""
+    cidr_w = None if ip_width is None else (18 if ip_width <= 15 else 43)
+    company_w = None if ip_width is None else COMPANY_WIDTH
+    asn_w = None if ip_width is None else ASN_WIDTH
+    country_w = None if ip_width is None else COUNTRY_WIDTH
+
+    kind = info["kind"]
+    if kind in ("private", "loopback", "link-local", "cgnat", "unknown"):
+        style = "yellow" if kind == "unknown" else "dim"
+        total = None
+        if cidr_w is not None:
+            # same visible width as a matched row's columns plus 3 separators
+            total = cidr_w + asn_w + company_w + country_w + 9
+        return cell(info["note"], total, pal, style)
+
+    parts = [cell(info["cidr"], cidr_w, pal, "dim")]
+    if info["asn"] or asn_w:
+        parts.append(cell(f"AS{info['asn']}" if info["asn"] else "", asn_w, pal, "magenta"))
+    if info["company"] or company_w:
+        parts.append(cell(info["company"] or "", company_w, pal))
     country = info["prefix_country"] or "??"
     if info["as_country"] and info["as_country"] != country:
         country_txt = f"{country} (AS: {info['as_country']})"
     else:
         country_txt = country
-    parts.append(pal(country_txt, "cyan"))
+    parts.append(cell(country_txt, country_w, pal, "cyan"))
     return " | ".join(parts)
 
 
@@ -468,9 +492,9 @@ def destination_text(db, ip, pal):
     return f"{ip} | {network}"
 
 
-def geo_and_host(info, pal):
+def geo_and_host(info, pal, ip_width=None):
     """Network description, followed by the reverse-DNS name when we have one."""
-    text = geo_text(info, pal)
+    text = geo_text(info, pal, ip_width)
     host = info.get("hostname")
     if host:
         text += f" | {pal(host, 'bright_cyan')}"
@@ -495,7 +519,7 @@ def print_hop(h, pal, ip_width):
 
     for i, info in enumerate(h["ips"]):
         ip_txt = info["ip"].ljust(ip_width)
-        geo = geo_and_host(info, pal)
+        geo = geo_and_host(info, pal, ip_width)
         if i == 0:
             line = f"{num}  {ip_txt}  {lat}  {rng} {geo}"
             if loss:
@@ -788,7 +812,7 @@ def render_mtr(hops, stats, rounds, pal, ip_width, target, destination):
         lines.append(
             f"{n}  {info['ip'].ljust(ip_width)}  {loss} {s.sent:>4} "
             f"{num(s.last)} {num(s.avg, avg_style)} {num(s.best)} {num(s.worst)} "
-            f"{num(s.stdev)}  {geo_and_host(info, pal)}"
+            f"{num(s.stdev)}  {geo_and_host(info, pal, ip_width)}"
         )
     lines.append(pal("Pings go straight to each hop's address. Many routers answer them slowly "
                      "or not at all, so loss on a middle hop that disappears further on "
