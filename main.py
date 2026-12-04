@@ -525,7 +525,9 @@ def print_hop(h, pal, ip_width):
             if loss:
                 line += f"  {loss}"
         else:
-            line = f"{pal('', None):>3}  {pal('↳', 'dim')} {ip_txt}  {' ' * 10}  {' ' * 17} {geo}"
+            # "↳ " takes two columns, so shrink the IP field by two to keep the rest aligned
+            line = (f"{'':>3}  {pal('↳', 'dim')} {info['ip'].ljust(ip_width - 2)}"
+                    f"  {' ' * 10}  {' ' * 17} {geo}")
         print(line, flush=True)
 
 
