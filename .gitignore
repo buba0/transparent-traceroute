@@ -18,3 +18,5 @@ trace.json
 .idea/
 .DS_Store
 Thumbs.db
+# Local config template (not synced)
+config.example.ini
